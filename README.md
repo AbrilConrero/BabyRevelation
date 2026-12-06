@@ -64,6 +64,32 @@ npm.cmd run test:browser
 
 Comprueba el formulario a 390 px, voto anónimo, corrección, acceso al panel, guardado privado, cancelación y confirmación del diálogo, dos pestañas en espera, revelación en vivo, ingreso posterior y movimiento reducido. Guarda capturas de escritorio y celular en `.qa/`. Usa los puertos locales 4179 y 9224 y un perfil de navegador exclusivo en `.qa/chrome-profile`; cierra el navegador al terminar. La ruta predeterminada es Chrome en Windows; para otro sistema o instalación configurá `CHROME_PATH`. El navegador de pruebas se ejecuta en modo headless con `--no-sandbox` para este entorno restringido y navega únicamente la aplicación local. Esta prueba no reemplaza la prueba de concurrencia con PostgreSQL real.
 
+## Revelación animada
+
+La confirmación del panel inicia una secuencia de 11,5 segundos: cuenta regresiva neutra (3 s), explosión central y lateral (1 s), aparición del resultado (2 s) y celebración con globos, corazones y confeti (5,5 s). Después queda visible el resultado, las felicitaciones y, si el invitado guardó una predicción, su acierto o sorpresa. La pantalla lleva automáticamente al visitante a la revelación sin pedirle que busque el resultado.
+
+`src/reveal/RevealExperience.tsx` compone la experiencia; `useRevealSequence.ts` coordina las etapas; `sequence.ts` centraliza tiempos, colores y ráfagas; `RevealDecorations.tsx` contiene los SVG; `reveal.css` define las transiciones y `src/Confetti.tsx` dibuja las partículas en Canvas. No se agregaron dependencias: se evaluaron [Motion](https://motion.dev/), [Canvas Confetti](https://github.com/catdad/canvas-confetti) y [Lottie React](https://lottiereact.com/), y se reutilizaron Canvas, SVG y CSS existentes.
+
+La sincronización usa los campos existentes `publishedAt` y `serverNow`, SSE y el respaldo de consultas cada 10 segundos. Se estima el desfase del reloj con el punto medio del tiempo de ida y vuelta de la consulta. Las etapas se calculan desde la fecha de publicación; duplicar una señal no reinicia la secuencia y una reconexión se incorpora a la etapa actual. Una visita posterior a los 11,5 segundos muestra directamente el resultado. El contrato de la API no cambió: el sexo se envía solo después de que los padres autorizan su publicación; durante la cuenta regresiva visual el resultado ya está autorizado, pero se mantiene oculto en la presentación.
+
+Con movimiento reducido se muestra inmediatamente el resultado autorizado, sin ráfagas, globos ni cuenta regresiva animada. Los elementos decorativos no capturan clics; el resultado recibe foco y se anuncia a lectores de pantalla. Los temporizadores y Canvas se limpian al desmontar, y el número de partículas se reduce en celulares.
+
+### Demo local
+
+Con `npm run dev`, abrí **http://localhost:5173/demo/revelacion**. Los controles permiten elegir nena/nene, predicción acertada/incorrecta/ausente, movimiento reducido, reiniciar y saltar a cada etapa. La demo utiliza datos locales, no consulta la API y se excluye del JavaScript de producción.
+
+### Validación y límites
+
+```powershell
+npm.cmd run build
+npm.cmd run test:reveal
+npm.cmd run test:reveal:browser
+```
+
+Estas pruebas no necesitan MySQL: comprueban los tiempos, la privacidad del estado público y la interfaz compilada con una API simulada. La prueba de navegador usa Chrome, admite `CHROME_PATH` y guarda capturas en `.qa/`. Comprueba celulares, escritorio, horizontal, relojes desfasados, señales duplicadas, reconexión, ingreso tardío, predicciones, movimiento reducido y aislamiento de la demo. La suite de integración existente sigue requiriendo `TEST_DATABASE_URL` con una base MySQL exclusiva de pruebas.
+
+La sincronización depende de la latencia y del refresco disponible: sin SSE, el respaldo puede detectar la publicación hasta 10 segundos más tarde y saltará las etapas que ya transcurrieron. No se garantiza simultaneidad al milisegundo. Una mejora futura para conexiones lentas sería acordar un inicio unos segundos después de la confirmación con el servidor; eso requeriría ampliar el protocolo y posponer también la entrega del resultado.
+
 ## Producción
 
 ### Despliegue en Coolify

@@ -125,10 +125,11 @@ try {
   assert.equal((await (await fetch(origin+'/api/state')).json()).state,'waiting');
   await admin.eval('document.querySelector(".publish button").click()');
   await admin.eval('document.querySelector("dialog .primary").click()');
-  for(const t of [first,second]) await t.until('document.body.innerText.includes("¡Es una niña!")');
-  const third=await tab('/',true);await third.until('document.body.innerText.includes("¡Es una niña!")');
+  for(const t of [first,second]) await t.until('document.body.innerText.includes("¡Es una nena!")');
+  const third=await tab('/',true);await third.until('document.body.innerText.includes("¡Es una nena!")');
   await third.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  assert.equal(await third.eval('getComputedStyle(document.querySelector(".confetti i")).animationName'),'none');
+  await third.until('document.querySelector(".reveal-experience")?.dataset.phase === "completed"');
+  assert.equal(await third.eval('!!document.querySelector(".celebration-confetti")'),false);
   assert.equal(await third.eval('document.documentElement.scrollWidth > innerWidth'),false);
   await third.screenshot('mobile-revealed');
   console.log('Browser OK: mobile form, anonymous vote, correction, admin login/save/dialog, two waiting tabs, live reveal, late arrival, reduced motion, no horizontal overflow. Screenshots: .qa/');

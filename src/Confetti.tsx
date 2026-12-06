@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
+import { CONFETTI_CUES, REVEAL_COLORS, REVEAL_TIMINGS, type BabyResult } from './reveal/sequence';
 
 type Particle = {
   x: number; y: number; vx: number; vy: number;
   angle: number; spin: number; size: number; color: string; round: boolean;
 };
 
-export function Confetti({ result }: { result: 'girl' | 'boy' }) {
+export function Confetti({ result, elapsedMs = 3000 }: { result: BabyResult; elapsedMs?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const entryElapsed = useRef(elapsedMs);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -14,15 +16,15 @@ export function Confetti({ result }: { result: 'girl' | 'boy' }) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (!canvas || !context || motion.matches) return;
 
-    const colors = result === 'girl'
-      ? ['#d87c9e', '#edafc5', '#f7d5e1', '#d4ac56', '#fff4d6']
-      : ['#538eaf', '#95c8df', '#c4e5ef', '#d4ac56', '#fff4d6'];
+    const colors = REVEAL_COLORS[result];
     let width = window.innerWidth;
     let height = window.innerHeight;
     let frame = 0;
     let previous = 0;
-    let elapsed = 0;
-    let bursts = 0;
+    let elapsed = entryElapsed.current / 1000;
+    const started = performance.now();
+    let cue = CONFETTI_CUES.findIndex(time => time >= entryElapsed.current - 250);
+    if (cue === -1) cue = CONFETTI_CUES.length;
     const particles: Particle[] = [];
     const resize = () => {
       width = window.innerWidth;
@@ -32,13 +34,15 @@ export function Confetti({ result }: { result: 'girl' | 'boy' }) {
       canvas.height = height * ratio;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
-    const burst = () => {
+    const burst = (center: boolean) => {
       for (const side of [-1, 1]) {
-        for (let i = 0; i < 85; i++) {
+        const amount = width < 600 ? 30 : 50;
+        const fade = Math.max(0.25, 1 - elapsed / 15);
+        for (let i = 0; i < amount * (center ? 1.6 : fade); i++) {
           particles.push({
-            x: side === -1 ? width * 0.08 : width * 0.92,
-            y: height * 0.72,
-            vx: -side * (100 + Math.random() * Math.min(width * 0.65, 600)),
+            x: center ? width * 0.5 : side === -1 ? width * 0.04 : width * 0.96,
+            y: height * (center ? 0.48 : 0.78),
+            vx: -side * (80 + Math.random() * Math.min(width * 0.65, 600)),
             vy: -(height * 0.55 + Math.random() * 400),
             angle: Math.random() * Math.PI * 2,
             spin: (Math.random() - 0.5) * 14,
@@ -48,7 +52,6 @@ export function Confetti({ result }: { result: 'girl' | 'boy' }) {
           });
         }
       }
-      bursts++;
     };
     const stop = () => {
       cancelAnimationFrame(frame);
@@ -57,9 +60,13 @@ export function Confetti({ result }: { result: 'girl' | 'boy' }) {
     const animate = (time: number) => {
       const dt = previous ? Math.min((time - previous) / 1000, 0.04) : 0;
       previous = time;
-      elapsed += dt;
+      elapsed = (entryElapsed.current + time - started) / 1000;
       context.clearRect(0, 0, width, height);
-      if (bursts < 3 && elapsed >= bursts * 0.65) burst();
+      if (cue < CONFETTI_CUES.length && elapsed * 1000 >= CONFETTI_CUES[cue]) {
+        // Skip missed bursts after a background tab resumes instead of firing them all together.
+        if (elapsed * 1000 - CONFETTI_CUES[cue] < 400) burst(cue === 0);
+        cue++;
+      }
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.vx *= Math.exp(-0.65 * dt);
@@ -69,7 +76,7 @@ export function Confetti({ result }: { result: 'girl' | 'boy' }) {
         p.angle += p.spin * dt;
         if (p.y > height + 30 && p.vy > 0) { particles.splice(i, 1); continue; }
         context.save();
-        context.globalAlpha = Math.min(1, Math.max(0, 8 - elapsed));
+        context.globalAlpha = Math.min(1, Math.max(0, (REVEAL_TIMINGS.completed / 1000 - elapsed) / 2));
         context.translate(p.x, p.y);
         context.rotate(p.angle);
         context.scale(1, Math.cos(p.angle * 1.5));
@@ -78,7 +85,7 @@ export function Confetti({ result }: { result: 'girl' | 'boy' }) {
         else context.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
         context.restore();
       }
-      if (elapsed < 8 && (particles.length || bursts < 3)) frame = requestAnimationFrame(animate);
+      if (elapsed * 1000 < REVEAL_TIMINGS.completed && (particles.length || cue < CONFETTI_CUES.length)) frame = requestAnimationFrame(animate);
       else stop();
     };
     resize();

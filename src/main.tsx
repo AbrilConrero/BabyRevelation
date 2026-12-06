@@ -1,14 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, voteToken } from "./api";
 import { Bear, Balloons, Pacifier, Shark } from "./Art";
 import { Admin } from "./Admin";
-import { Confetti } from "./Confetti";
+import { RevealExperience, RevealWaiting } from "./reveal/RevealExperience";
 import "./style.css";
+const RevealDemo = import.meta.env.DEV ? lazy(() => import("./reveal/RevealDemo")) : null;
 
 type State = {
   state: "unscheduled" | "scheduled" | "waiting" | "revealed";
   scheduledAt: string | null;
+  publishedAt: string | null;
   serverNow: string;
   total: number;
   result?: "girl" | "boy";
@@ -30,15 +32,18 @@ function PublicPage() {
   const [name, setName] = useState("");
   const [comment, setComment] = useState("");
   const [saved, setSaved] = useState(false);
+  const [prediction, setPrediction] = useState<"girl" | "boy">();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState("");
   const [voteReady, setVoteReady] = useState(false);
   async function refresh() {
     try {
+      const started = Date.now();
       const data = await api<State>("/state");
-      setState(data);
-      setOffset(new Date(data.serverNow).getTime() - Date.now());
+      const received = Date.now();
+      setState(current => current?.state === "revealed" && data.state !== "revealed" ? current : data);
+      setOffset(new Date(data.serverNow).getTime() - (started + received) / 2);
       setError("");
     } catch {
       setError(
@@ -61,6 +66,7 @@ function PublicPage() {
             setName(vote.name ?? "");
             setComment(vote.comment ?? "");
             setSaved(true);
+            setPrediction(vote.choice);
           }
           setVoteReady(true);
         })
@@ -107,12 +113,6 @@ function PublicPage() {
     state?.state === "waiting" ||
     (state?.state === "scheduled" && remaining === 0);
   const revealed = state?.state === "revealed";
-  const revealRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!revealed) return;
-    revealRef.current?.focus({ preventScroll: true });
-    revealRef.current?.scrollIntoView({ behavior: 'instant', block: 'center' });
-  }, [revealed]);
   const open = state && !waiting && !revealed;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -127,6 +127,7 @@ function PublicPage() {
         comment,
       });
       setSaved(true);
+      setPrediction(choice || undefined);
       setEditing(false);
       void refresh();
     } catch (e) {
@@ -141,72 +142,59 @@ function PublicPage() {
         <span className="header-note">DANIELA & LUCIANO</span>
       </header>
       <main>
-        <section className={`hero ${revealed ? `reveal ${state.result}` : ""}`}>
-          <div className="hero-art balloon-left">
-            <Balloons pink />
-          </div>
-          <div className="hero-art balloon-right">
-            <Balloons />
-          </div>
-          <span className="spark spark-one">✧</span>
-          <span className="spark spark-two">✦</span>
-          <span className="little-heart">♡</span>
-          <div className="eyebrow">
-            <span /> UNA PEQUEÑA SORPRESA, UN AMOR ENORME <span />
-          </div>
-          <p className="hero-intro">El bebé de</p>
-          <h1>
-            Daniela <span>&</span> Luciano
-          </h1>
-          {revealed ? (
-            <>
-              <div className="reveal-result" role="status" ref={revealRef} tabIndex={-1}>
-                <p className="reveal-label">
-                  ¡La espera más linda llegó a su fin!
-                </p>
-                <h2 className="reveal-title">
-                  ¡Es {state.result === "girl" ? "una niña" : "un niño"}!
-                </h2>
-                <p>Gracias por compartir este momento con nosotros.</p>
-              </div>
-              {state.result && <Confetti result={state.result} />}
-            </>
-          ) : (
-            <>
-              <h2 className="question">
-                ¿Niña <span>o</span> niño?
-              </h2>
-              <p className="hero-description">
-                Una nueva personita viene en camino.
-                <br />Y vos sos parte de esta historia.
-              </p>
-              <a
-                className="button primary"
-                href={waiting ? "#momento" : "#prediccion"}
-              >
-                {waiting ? "Compartí la espera" : "Hacé tu predicción"}{" "}
-                <span>♡</span>
-              </a>
-              <p className="tiny-note">
-                Un poquito de intuición. Muchísimo amor.
-              </p>
-            </>
-          )}
-          <div className="hero-art bear">
-            <Bear />
-          </div>
-          <div className="hero-art shark">
-            <Shark />
-          </div>
-          <div className="hero-art pacifier">
-            <Pacifier pink />
-          </div>
-          <div className="hero-bottom">
-            <span>HECHO CON AMOR</span>
-            <span className="dotted-line" />
-            <span>PARA NUESTRA GENTE</span>
-          </div>
-        </section>
+        {revealed && state.result ? (
+          <RevealExperience result={state.result} publishedAt={state.publishedAt ?? '1970-01-01T00:00:00.000Z'} clockOffset={offset} prediction={prediction} />
+        ) : (
+          <section className="hero">
+            <div className="hero-art balloon-left">
+              <Balloons pink />
+            </div>
+            <div className="hero-art balloon-right">
+              <Balloons />
+            </div>
+            <span className="spark spark-one">✧</span>
+            <span className="spark spark-two">✦</span>
+            <span className="little-heart">♡</span>
+            <div className="eyebrow">
+              <span /> UNA PEQUEÑA SORPRESA, UN AMOR ENORME <span />
+            </div>
+            <p className="hero-intro">El bebé de</p>
+            <h1>
+              Daniela <span>&</span> Luciano
+            </h1>
+            <h2 className="question">
+              ¿Niña <span>o</span> niño?
+            </h2>
+            <p className="hero-description">
+              Una nueva personita viene en camino.
+              <br />Y vos sos parte de esta historia.
+            </p>
+            <a
+              className="button primary"
+              href={waiting ? "#momento" : "#prediccion"}
+            >
+              {waiting ? "Compartí la espera" : "Hacé tu predicción"}{" "}
+              <span>♡</span>
+            </a>
+            <p className="tiny-note">
+              Un poquito de intuición. Muchísimo amor.
+            </p>
+            <div className="hero-art bear">
+              <Bear />
+            </div>
+            <div className="hero-art shark">
+              <Shark />
+            </div>
+            <div className="hero-art pacifier">
+              <Pacifier pink />
+            </div>
+            <div className="hero-bottom">
+              <span>HECHO CON AMOR</span>
+              <span className="dotted-line" />
+              <span>PARA NUESTRA GENTE</span>
+            </div>
+          </section>
+        )}
         <section className="moment section-wrap" id="momento">
           <div className="section-kicker">GUARDÁ UN LUGAR PARA LA SORPRESA</div>
           <h2>
@@ -221,15 +209,7 @@ function PublicPage() {
           ) : revealed ? (
             <p>El comienzo de una aventura llena de amor. ♡</p>
           ) : waiting ? (
-            <div className="waiting-box" role="status">
-              <span className="waiting-heart">♡</span>
-              <p>
-                Estamos esperando a que Daniela y Luciano hagan la revelación.
-              </p>
-              <small>
-                Quedate por acá. La sorpresa va a aparecer automáticamente.
-              </small>
-            </div>
+            <RevealWaiting />
           ) : state.scheduledAt ? (
             <>
               <p className="event-date">
@@ -432,6 +412,6 @@ function PublicPage() {
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {window.location.pathname.startsWith("/admin") ? <Admin /> : <PublicPage />}
+    {RevealDemo && window.location.pathname === "/demo/revelacion" ? <Suspense fallback={<p>Cargando la demo?</p>}><RevealDemo /></Suspense> : window.location.pathname.startsWith("/admin") ? <Admin /> : <PublicPage />}
   </React.StrictMode>,
 );
