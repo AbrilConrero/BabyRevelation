@@ -1,19 +1,17 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { newDb, DataType } from 'pg-mem';
-import pg from 'pg';
+import { createDatabase, type Database } from '../server/db.js';
 import request from 'supertest';
 import { hash } from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { createApp, digest } from '../server/app.js';
 import { parseSchedule, publicEvent } from '../server/domain.js';
 
-// Set TEST_DATABASE_URL to a dedicated, migrated PostgreSQL database to test real locks.
-const memory = newDb();
-memory.public.registerFunction({ name: 'clock_timestamp', returns: DataType.timestamptz, implementation: () => new Date() });
-const adapter = memory.adapters.createPg();
-const db: pg.Pool = process.env.TEST_DATABASE_URL ? new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL }) : new adapter.Pool();
+// Set TEST_DATABASE_URL to a dedicated MySQL database; this suite deletes its application tables.
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error('Set TEST_DATABASE_URL to a dedicated MySQL database before running tests.');
+const db: Database = createDatabase(databaseUrl);
 let time = new Date('2026-12-20T21:59:00Z');
 const app = createApp(db, { now: () => time, origin: 'http://localhost:5173', secure: false });
 const post = (path: string) => request(app).post(path).set('Origin','http://localhost:5173');
@@ -21,14 +19,14 @@ const put = (path: string) => request(app).put(path).set('Origin','http://localh
 let cookie = '';
 const payload = (more = {}) => ({ token: randomBytes(32).toString('hex'), choice: 'girl', anonymous: false, name: 'Ana Pérez', ...more });
 before(async () => {
-  await db.query(await readFile(new URL('../migrations/001_initial.sql', import.meta.url), 'utf8'));
+  for (const statement of (await readFile(new URL('../migrations/001_initial.sql', import.meta.url), 'utf8')).split(';').map(value => value.trim()).filter(Boolean)) await db.query(statement);
   await db.query('DELETE FROM sessions'); await db.query('DELETE FROM admins');
-  await db.query('INSERT INTO admins (username,password_hash) VALUES ($1,$2)', ['daniela', await hash('clave-local-de-prueba', 4)]);
+  await db.query('INSERT INTO admins (username,password_hash) VALUES (?,?)', ['daniela', await hash('clave-local-de-prueba', 4)]);
   const res = await post('/api/admin/login').send({ username: 'daniela', password: 'clave-local-de-prueba' });
   assert.equal(res.status,200); cookie = res.headers['set-cookie'][0].split(';')[0];
   assert.match(res.headers['set-cookie'][0], /HttpOnly/); assert.match(res.headers['set-cookie'][0], /SameSite=Strict/);
 });
-beforeEach(async () => { time = new Date('2026-12-20T21:59:00Z'); await db.query('DELETE FROM votes'); await db.query('UPDATE event SET scheduled_at=$1,result=NULL,published_at=NULL WHERE id=1', ['2026-12-20T22:00:00Z']); });
+beforeEach(async () => { time = new Date('2026-12-20T21:59:00Z'); await db.query('DELETE FROM votes'); await db.query('UPDATE event SET scheduled_at=?,result=NULL,published_at=NULL WHERE id=1', ['2026-12-20T22:00:00Z']); });
 after(async () => { await db.end(); });
 
 test('fecha argentina se convierte a UTC y los cuatro estados no filtran el resultado', () => {
@@ -72,7 +70,7 @@ test('servidor valida elección, nombre, comentario, token y origen', async () =
 test('sin fecha permite votar; al horario exacto rechaza votos y correcciones', async () => {
   await db.query('UPDATE event SET scheduled_at=NULL WHERE id=1');
   const vote = payload(); assert.equal((await post('/api/votes').send(vote)).status,200);
-  await db.query('UPDATE event SET scheduled_at=$1 WHERE id=1',['2026-12-20T22:00:00Z']);
+  await db.query('UPDATE event SET scheduled_at=? WHERE id=1',['2026-12-20T22:00:00Z']);
   time = new Date('2026-12-20T22:00:00Z');
   assert.equal((await post('/api/votes').send(vote)).status,409);
   assert.equal((await post('/api/votes').send(payload())).status,409);
@@ -100,13 +98,13 @@ test('se puede cambiar la fecha futura y corregir el resultado; no publicar sin 
   assert.equal((await put('/api/admin/result').set('Cookie',cookie).send({result:'boy'})).status,200);
   await db.query('UPDATE event SET scheduled_at=NULL WHERE id=1');
   assert.equal((await post('/api/admin/reveal').set('Cookie',cookie).send({confirmedResult:'boy'})).status,409);
-  await db.query('UPDATE event SET scheduled_at=$1,result=NULL WHERE id=1',['2026-12-20T21:58:00Z']);
+  await db.query('UPDATE event SET scheduled_at=?,result=NULL WHERE id=1',['2026-12-20T21:58:00Z']);
   assert.equal((await post('/api/admin/reveal').set('Cookie',cookie).send({confirmedResult:'boy'})).status,409);
 });
 test('sesiones vencidas o revocadas no acceden', async () => {
   const t = randomBytes(32).toString('hex');
-  const admin = (await db.query('SELECT id FROM admins WHERE username=$1',['daniela'])).rows[0];
-  await db.query('INSERT INTO sessions (token_hash,admin_id,expires_at) VALUES ($1,$2,$3)',[digest(t),admin.id,new Date(time.getTime()-1)]);
+  const admin = (await db.query('SELECT id FROM admins WHERE username=?',['daniela'])).rows[0];
+  await db.query('INSERT INTO sessions (token_hash,admin_id,expires_at) VALUES (?,?,?)',[digest(t),admin.id,new Date(time.getTime()-1)]);
   assert.equal((await request(app).get('/api/admin').set('Cookie',`baby_session=${t}`)).status,401);
 });
 test('PostgreSQL real: confirmaciones simultáneas producen una sola publicación', { skip: !process.env.TEST_DATABASE_URL }, async () => {

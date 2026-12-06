@@ -1,16 +1,17 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: mysql:8.4
     environment:
-      POSTGRES_USER: revelacion
-      POSTGRES_PASSWORD: localdev
-      POSTGRES_DB: revelacion
+      MYSQL_USER: revelacion
+      MYSQL_PASSWORD: localdev
+      MYSQL_DATABASE: revelacion
+      MYSQL_ROOT_PASSWORD: localrootdev
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - baby_data:/var/lib/postgresql/data
+      - baby_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U revelacion"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u revelacion -plocaldev"]
       interval: 3s
       retries: 10
 volumes:
