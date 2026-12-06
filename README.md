@@ -66,6 +66,13 @@ Comprueba el formulario a 390 px, voto anónimo, corrección, acceso al panel, g
 
 ## Producción
 
+### Despliegue en Coolify
+
+Seleccioná el repositorio y el método de compilación **Dockerfile**, con puerto expuesto `3001`. La imagen compila el frontend y el backend y escucha en `0.0.0.0`; configurá en Coolify `DATABASE_URL=mysql://usuario:contraseña@servidor:3306/revelacion` y, opcionalmente, `INITIAL_SCHEDULE`. La base MySQL debe existir y ser accesible desde el contenedor: `localhost` dentro del contenedor apunta al propio contenedor, no a tu computadora ni al servidor anfitrión. Si MySQL está en tu red local, el servidor de Coolify debe poder alcanzarlo.
+
+Antes de iniciar la aplicación por primera vez, ejecutá `node dist-server/migrate.js` en el contenedor con esas variables de entorno. Creá luego un administrador con `node dist-server/create-admin.js` desde una terminal interactiva del contenedor; la contraseña se mostrará al escribirla. Las migraciones se ejecutan explícitamente y no se aplican automáticamente al iniciar.
+
+
 ```powershell
 npm.cmd run build
 # Configurá DATABASE_URL y NODE_ENV=production
