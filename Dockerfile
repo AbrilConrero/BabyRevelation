@@ -15,4 +15,4 @@ COPY --from=build /app/dist-server ./dist-server
 COPY --from=build /app/migrations ./migrations
 USER node
 EXPOSE 3001
-CMD ["node", "dist-server/index.js"]
+CMD ["sh", "-c", "node dist-server/migrate.js && exec node dist-server/index.js"]

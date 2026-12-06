@@ -6,7 +6,7 @@
     "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite --host 192.168.0.146\"",
     "host": "concurrently -k \"tsx watch server/index.ts\" \"vite --host\"",
     "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
-    "start": "node dist-server/index.js",
+    "start": "node dist-server/migrate.js && node dist-server/index.js",
     "migrate": "tsx server/migrate.ts",
     "admin:create": "tsx server/create-admin.ts",
     "test": "tsx --test tests/*.test.ts",

@@ -70,7 +70,11 @@ Comprueba el formulario a 390 px, voto anónimo, corrección, acceso al panel, g
 
 Seleccioná el repositorio y el método de compilación **Dockerfile**, con puerto expuesto `3001`. La imagen compila el frontend y el backend y escucha en `0.0.0.0`; configurá en Coolify `DATABASE_URL=mysql://usuario:contraseña@servidor:3306/revelacion` y, opcionalmente, `INITIAL_SCHEDULE`. La base MySQL debe existir y ser accesible desde el contenedor: `localhost` dentro del contenedor apunta al propio contenedor, no a tu computadora ni al servidor anfitrión. Si MySQL está en tu red local, el servidor de Coolify debe poder alcanzarlo.
 
-Antes de iniciar la aplicación por primera vez, ejecutá `node dist-server/migrate.js` en el contenedor con esas variables de entorno. Creá luego un administrador con `node dist-server/create-admin.js` desde una terminal interactiva del contenedor; la contraseña se mostrará al escribirla. Las migraciones se ejecutan explícitamente y no se aplican automáticamente al iniciar.
+El contenedor ejecuta `node dist-server/migrate.js` antes de iniciar la API. `npm start` también aplica las migraciones pendientes antes de arrancar. La tabla `migrations` registra las versiones aplicadas, por lo que los reinicios conservan los datos y no vuelven a aplicar la migración inicial. Si falla la conexión o la migración, la API no arranca y el error queda en los logs del despliegue. Las migraciones se ejecutan al iniciar el contenedor, cuando `DATABASE_URL` está disponible, y no durante la compilación de la imagen.
+
+Para aplicar este cambio en Coolify, reconstruí y redesplegá la aplicación. Dejá vacío cualquier comando de inicio personalizado para que se use el `CMD` del Dockerfile. En los logs debe aparecer `Migraciones aplicadas.` antes de `API lista`. En MySQL podés verificar con `SHOW TABLES;`: deben existir `migrations`, `event`, `votes`, `admins` y `sessions`. Para aplicar la migración manualmente en un contenedor existente, ejecutá `node dist-server/migrate.js` desde su terminal.
+
+Creá luego un administrador con `node dist-server/create-admin.js` desde una terminal interactiva del contenedor; la contraseña se mostrará al escribirla.
 
 
 ```powershell
