@@ -11,7 +11,7 @@ npm.cmd install
 Copy-Item .env.example .env
 docker compose up -d
 npm.cmd run migrate
-npm.cmd run admin:create
+npm.cmd run admin:create:dev
 npm.cmd run dev
 ```
 
@@ -100,7 +100,7 @@ El contenedor ejecuta `node dist-server/migrate.js` antes de iniciar la API. `np
 
 Para aplicar este cambio en Coolify, reconstruí y redesplegá la aplicación. Dejá vacío cualquier comando de inicio personalizado para que se use el `CMD` del Dockerfile. En los logs debe aparecer `Migraciones aplicadas.` antes de `API lista`. En MySQL podés verificar con `SHOW TABLES;`: deben existir `migrations`, `event`, `votes`, `admins` y `sessions`. Para aplicar la migración manualmente en un contenedor existente, ejecutá `node dist-server/migrate.js` desde su terminal.
 
-Creá luego un administrador con `node dist-server/create-admin.js` desde una terminal interactiva del contenedor; la contraseña se mostrará al escribirla.
+Creá luego un administrador con `npm run admin:create` (equivalente a `node dist-server/create-admin.js`) desde una terminal interactiva del contenedor; la contraseña se mostrará al escribirla. Este comando usa el backend compilado y funciona con las dependencias de producción. En desarrollo, antes de compilar, usá `npm run admin:create:dev` para ejecutar el código TypeScript.
 
 
 ```powershell
