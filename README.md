@@ -15,7 +15,7 @@ npm.cmd run admin:create
 npm.cmd run dev
 ```
 
-Abrí http://192.168.0.146:5173 desde la computadora o el celular conectado a la misma red. Panel: http://192.168.0.146:5173/admin/login. `admin:create` pide usuario y contraseña de 12 a 72 caracteres; repetilo para crear una cuenta para cada padre. No hay credenciales predeterminadas. La contraseña se muestra durante el ingreso por terminal: ejecutá el comando en una terminal privada. Se almacena únicamente su hash bcrypt de costo 12.
+Abrí http://localhost:5173. Panel: http://localhost:5173/admin/login. `admin:create` pide usuario y contraseña de 12 a 72 caracteres; repetilo para crear una cuenta para cada padre. No hay credenciales predeterminadas. La contraseña se muestra durante el ingreso por terminal: ejecutá el comando en una terminal privada. Se almacena únicamente su hash bcrypt de costo 12.
 
 Si ya tenés PostgreSQL, omití Docker y configurá `DATABASE_URL` con una base vacía. Las migraciones se ejecutan explícitamente, una vez por versión. El volumen `baby_data` conserva los datos al reiniciar el contenedor.
 
@@ -23,7 +23,7 @@ Si ya tenés PostgreSQL, omití Docker y configurá `DATABASE_URL` con una base 
 
 `.env.example` contiene valores de desarrollo, sin secretos de producción. `INITIAL_SCHEDULE=2026-12-20T19:00` configura el ejemplo del **20 de diciembre de 2026 a las 19:00 de Argentina** (22:00 UTC), solo al aplicar la primera migración. Dejá el valor vacío antes de migrar para empezar sin fecha. Después se administra desde el panel. Las fechas del panel se interpretan con `America/Argentina/Buenos_Aires`, se almacenan en `timestamptz` y se presentan en hora argentina.
 
-En desarrollo usá `http://192.168.0.146:5173`. La API escucha en `192.168.0.146:3001` y Vite reenvía `/api` a esa dirección. Si ya tenés un archivo `.env`, actualizá allí `HOST`. El firewall debe permitir las conexiones entrantes a los puertos necesarios.
+En desarrollo usá `http://localhost:5173`. Vite reenvía `/api` a la dirección y puerto configurados con `HOST` y `PORT` en `.env` (por defecto `127.0.0.1:3001`). Reiniciá `npm run dev` después de cambiar esas variables. Para acceder desde un celular en la misma red, usá `npm run host` y abrí la IP local de la computadora con puerto `5173`. El firewall debe permitir las conexiones entrantes a ese puerto.
 
 ## Probar el evento en local
 
