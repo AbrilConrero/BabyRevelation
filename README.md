@@ -86,7 +86,7 @@ npm.cmd run test:reveal
 npm.cmd run test:reveal:browser
 ```
 
-Estas pruebas no necesitan MySQL: comprueban los tiempos, la privacidad del estado público y la interfaz compilada con una API simulada. La prueba de navegador usa Chrome, admite `CHROME_PATH` y guarda capturas en `.qa/`. Comprueba celulares, escritorio, horizontal, relojes desfasados, señales duplicadas, reconexión, ingreso tardío, predicciones, movimiento reducido y aislamiento de la demo. La suite de integración existente sigue requiriendo `TEST_DATABASE_URL` con una base MySQL exclusiva de pruebas.
+Estas pruebas no necesitan MySQL: comprueban los tiempos, la privacidad del estado público y la interfaz compilada con una API simulada. La prueba de navegador usa Chrome, admite `CHROME_PATH` y guarda capturas en `.qa/`. Comprueba los gráficos públicos y administrativos (sin votos, empate, unanimidad, correcciones y actualizaciones por SSE y consultas de respaldo), celulares, escritorio, horizontal, relojes desfasados, señales duplicadas, reconexión, ingreso tardío, predicciones, movimiento reducido y aislamiento de la demo. `npx tsx --test tests/public-state.test.ts` verifica además el contrato HTTP público con una base simulada. La suite de integración existente sigue requiriendo `TEST_DATABASE_URL` con una base MySQL exclusiva de pruebas.
 
 La sincronización depende de la latencia y del refresco disponible: sin SSE, el respaldo puede detectar la publicación hasta 10 segundos más tarde y saltará las etapas que ya transcurrieron. No se garantiza simultaneidad al milisegundo. Una mejora futura para conexiones lentas sería acordar un inicio unos segundos después de la confirmación con el servidor; eso requeriría ampliar el protocolo y posponer también la entrega del resultado.
 

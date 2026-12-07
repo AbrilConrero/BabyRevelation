@@ -9,18 +9,29 @@ import type { Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-let state = 'waiting';
+let state = 'scheduled';
 let result = 'girl';
 let publishedAt: string | null = null;
 const serverOffset = 45000;
+let scheduledAt = new Date(Date.now() + serverOffset + 600000).toISOString();
+let voteCounts = { girl: 0, boy: 0 };
+let eventsAvailable = true;
 const streams = new Set<Response>();
 const app = express();
-app.get('/api/state', (_req, res) => res.json({ state, ...(state === 'revealed' ? { result } : {}), publishedAt, scheduledAt: new Date(Date.now() - 60000).toISOString(), serverNow: new Date(Date.now() + serverOffset).toISOString(), total: 3, voteCounts: { girl: 2, boy: 1 } }));
+app.get('/api/state', (_req, res) => res.json({ state, ...(state === 'revealed' ? { result } : {}), publishedAt, scheduledAt, serverNow: new Date(Date.now() + serverOffset).toISOString(), total: voteCounts.girl + voteCounts.boy, voteCounts }));
+app.get('/api/admin', (_req, res) => res.json({
+  event: { scheduled_at: scheduledAt, result, published_at: publishedAt },
+  serverNow: new Date(Date.now() + serverOffset).toISOString(),
+  votes: (['girl', 'boy'] as const).flatMap(choice => Array.from({ length: voteCounts[choice] }, () => ({
+    choice, name: 'Nombre privado', comment: 'Mensaje privado', created_at: scheduledAt, updated_at: scheduledAt,
+  }))),
+}));
 app.get('/api/vote', (req, res) => {
   const vote = new URL(req.get('referer') ?? 'http://localhost').searchParams.get('vote');
   res.json({ vote: vote ? { choice: vote, name: 'Invitado de prueba', anonymous: false, comment: '' } : null });
 });
 app.get('/api/events', (_req, res) => {
+  if (!eventsAvailable) { res.sendStatus(503); return; }
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
   res.flushHeaders(); res.write('retry: 200\nevent: change\ndata: {}\n\n');
   streams.add(res); res.on('close', () => streams.delete(res));
@@ -106,11 +117,60 @@ try {
   assert.ok(debugOrigin, 'Chrome did not start; configure CHROME_PATH.');
   const mobile = await tab(390, 844, '/?vote=girl');
   const desktop = await tab(1440, 900, '/?vote=boy');
+  const admin = await tab(390, 844, '/admin');
+  const charts = [mobile, desktop, admin];
+  const chartCount = (choice: string) => `document.querySelector('.vote-results-option.${choice} .vote-results-count')?.textContent`;
+  const chartPercent = (choice: string) => `document.querySelector('.vote-results-option.${choice} .vote-results-percent')?.textContent`;
+  for (const t of charts) {
+    await t.until('!!document.querySelector(".vote-results")');
+    assert.equal(await t.eval(chartCount('girl')), '0 votos');
+    assert.equal(await t.eval(chartPercent('boy')), '0 %');
+    assert.ok(await t.eval('document.querySelector(".vote-results-note").textContent.includes("Todavía no hay votos")'));
+    assert.equal(await t.eval('document.querySelector(".vote-results-segment.girl").style.width'), '0%');
+  }
+  voteCounts = { girl: 2, boy: 1 }; broadcast();
+  for (const t of charts) {
+    await t.until(`${chartCount('girl')} === '2 votos'`);
+    assert.equal(await t.eval(chartPercent('girl')), '67 %');
+    assert.equal(await t.eval(chartPercent('boy')), '33 %');
+    assert.equal(await t.eval('document.querySelector(".vote-results-total strong").textContent'), '3');
+    assert.equal(await t.eval('document.documentElement.scrollWidth<=innerWidth'), true);
+    await t.eval('document.querySelector(".vote-results").scrollIntoView({behavior:"instant",block:"center"})');
+  }
+  for (const t of [mobile, desktop]) assert.equal(await t.eval('document.body.innerText.includes("Nombre privado") || document.body.innerText.includes("Mensaje privado")'), false);
+  await mobile.screenshot('votes-mobile'); await desktop.screenshot('votes-desktop'); await admin.screenshot('votes-admin-mobile');
+  await admin.eval(`(()=>{const el=document.querySelector('input[type="datetime-local"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'2027-01-02T19:00');el.dispatchEvent(new Event('input',{bubbles:true}));document.querySelectorAll('input[name=result]')[1].click();})()`);
+  // A correction changes the distribution while the total remains the same.
+  voteCounts = { girl: 1, boy: 2 }; broadcast();
+  for (const t of charts) {
+    await t.until(`${chartCount('boy')} === '2 votos'`);
+    assert.equal(await t.eval(chartPercent('girl')), '33 %');
+    assert.equal(await t.eval('document.querySelector(".vote-results-total strong").textContent'), '3');
+  }
+  assert.equal(await admin.eval('document.querySelector("input[type=datetime-local]").value'), '2027-01-02T19:00');
+  assert.equal(await admin.eval('document.querySelectorAll("input[name=result]")[1].checked'), true);
+  voteCounts = { girl: 1, boy: 1 }; broadcast();
+  for (const t of charts) await t.until(`${chartPercent('girl')} === '50 %' && ${chartPercent('boy')} === '50 %'`);
+  voteCounts = { girl: 0, boy: 1 }; broadcast();
+  for (const t of charts) {
+    await t.until(`${chartPercent('boy')} === '100 %'`);
+    assert.equal(await t.eval(chartCount('boy')), '1 voto');
+    assert.equal(await t.eval('document.querySelector(".vote-results-total span").textContent'), 'voto en total');
+  }
+  // A dropped SSE connection must still update through the 10-second polling fallback.
+  eventsAvailable = false;
+  for (const stream of streams) stream.end();
+  voteCounts = { girl: 2, boy: 1 };
+  for (const t of charts) await t.until(`${chartCount('girl')} === '2 votos'`, 15000);
+  eventsAvailable = true;
+  state = 'waiting'; scheduledAt = new Date(Date.now() - 60000).toISOString(); broadcast();
   for (const t of [mobile, desktop]) {
     await t.until('!!document.querySelector(".reveal-waiting")');
+    assert.equal(await t.eval('document.querySelector(".vote-results h2").textContent'), 'Así quedaron las predicciones');
     await t.eval('document.querySelector("#momento").scrollIntoView({behavior:"instant"})');
     assert.equal(await t.eval('!!document.querySelector(".reveal-answer")'), false);
   }
+  await admin.call('Page.navigate', { url: 'about:blank' });
   state = 'revealed'; publishedAt = new Date(Date.now() + serverOffset).toISOString(); broadcast();
   for (const t of [mobile, desktop]) {
     await t.until(phase('countdown'));
@@ -188,7 +248,7 @@ try {
   assert.equal(demo.requests.some(url => new URL(url).pathname.startsWith('/api/')), false, 'La demo no consulta el evento real');
   for (const asset of await readdir('dist/assets')) if (asset.endsWith('.js')) assert.doesNotMatch(await readFile(resolve('dist/assets', asset), 'utf8'), /Demo de la revelación/, 'Demo excluida de producción');
   for (const t of tabs) assert.deepEqual(t.errors, [], 'Sin errores de React o JavaScript');
-  console.log('OK: secuencia, SSE duplicado/reconexión, ingreso tardío, reloj +45s, predicciones, móvil/escritorio/horizontal, movimiento reducido y demo aislada.');
+  console.log('OK: gráficos públicos/admin, votos/porcentajes, cero/empate/unanimidad, correcciones, SSE/polling, privacidad, formularios sin guardar, secuencia de revelación, móvil/escritorio/horizontal, movimiento reducido y demo aislada.');
 } catch (error) {
   for (let i = 0; i < tabs.length; i++) { try { await tabs[i].screenshot(`sequence-failure-${i}`); } catch {} }
   throw error;
