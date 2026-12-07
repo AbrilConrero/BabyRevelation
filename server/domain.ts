@@ -15,8 +15,8 @@ export function parseSchedule(input: string): string {
   if (!date.isValid) throw new Error('Fecha inválida.');
   return date.toUTC().toISO()!;
 }
-export function publicEvent(event: any, total: number, now: Date) {
+export function publicEvent(event: any, voteCounts: { girl: number; boy: number }, now: Date) {
   const state = event.published_at ? 'revealed' : !event.scheduled_at ? 'unscheduled' : new Date(event.scheduled_at) <= now ? 'waiting' : 'scheduled';
   return { state, scheduledAt: event.scheduled_at, publishedAt: event.published_at,
-    total, serverNow: now.toISOString(), ...(state === 'revealed' ? { result: event.result } : {}) };
+    total: voteCounts.girl + voteCounts.boy, voteCounts, serverNow: now.toISOString(), ...(state === 'revealed' ? { result: event.result } : {}) };
 }

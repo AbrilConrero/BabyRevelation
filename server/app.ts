@@ -35,8 +35,11 @@ export function createApp(db: Database, options: { now?: () => Date; origin?: st
   });
   const getPublic = async () => {
     const event = (await db.query('SELECT * FROM event WHERE id=1')).rows[0];
-    const count = (await db.query('SELECT count(*) AS total FROM votes')).rows[0];
-    return publicEvent(event, Number(count.total), now());
+    const counts = (await db.query(`SELECT
+      COUNT(CASE WHEN choice='girl' THEN 1 END) AS girl,
+      COUNT(CASE WHEN choice='boy' THEN 1 END) AS boy
+      FROM votes`)).rows[0];
+    return publicEvent(event, { girl: Number(counts.girl), boy: Number(counts.boy) }, now());
   };
   // Send only a signal. Each tab fetches a fresh, sanitized snapshot on every signal/reconnection.
   const broadcast = () => { for (const client of clients) client.write('event: change\ndata: {}\n\n'); };

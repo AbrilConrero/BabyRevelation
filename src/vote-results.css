@@ -1,0 +1,166 @@
+.vote-results {
+  margin: 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #fffdf8;
+}
+
+.public-vote-results {
+  margin-top: 30px;
+}
+
+.admin-main > .vote-results {
+  margin-bottom: 25px;
+}
+
+.vote-results-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.vote-results-heading h2 {
+  margin: 7px 0 10px;
+  font-size: clamp(1.6rem, 3.5vw, 2rem);
+  line-height: 1.2;
+}
+
+.vote-results-heading p {
+  margin-bottom: 0;
+  color: #717669;
+  font-size: .875rem;
+}
+
+.vote-results-total {
+  flex-shrink: 0;
+  min-width: 110px;
+  padding: 15px 18px;
+  border: 1px solid #dce3d5;
+  border-radius: 14px;
+  background: #f1f4ea;
+  text-align: center;
+  color: #526e59;
+}
+
+.vote-results-total strong {
+  display: block;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.vote-results-total span {
+  font-size: .75rem;
+}
+
+.vote-results-bar {
+  display: flex;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #edece4;
+}
+
+.vote-results-segment {
+  height: 100%;
+  flex-shrink: 0;
+  transition: width .4s ease;
+}
+
+.vote-results-segment.girl {
+  background: #c98c9f;
+}
+
+.vote-results-segment.boy {
+  background: #7aa6b8;
+}
+
+.vote-results-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0 0;
+}
+
+.vote-results-option {
+  padding: 19px 22px;
+  border-radius: 12px;
+}
+
+.vote-results-option.girl {
+  background: #f9e9ed;
+  color: #955b70;
+}
+
+.vote-results-option.boy {
+  background: #e8f2f5;
+  color: #456e81;
+}
+
+.vote-results-option dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: .9rem;
+}
+
+.vote-results-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.vote-results-option dd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+}
+
+.vote-results-percent {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 2.2rem;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.vote-results-percent span {
+  font-size: 1.3rem;
+}
+
+.vote-results-count {
+  font-size: .875rem;
+}
+
+.vote-results-note {
+  margin: 20px 0 0;
+  font-size: .8rem;
+  color: #717669;
+  text-align: center;
+}
+
+@media (max-width: 580px) {
+  .vote-results { padding: 24px 18px; }
+  .vote-results-heading { flex-direction: column; align-items: stretch; gap: 16px; margin-bottom: 20px; }
+  .vote-results-total { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; }
+  .vote-results-total strong { font-size: 1.75rem; }
+  .vote-results-bar { height: 24px; }
+  .vote-results-legend { gap: 10px; }
+  .vote-results-option { padding: 16px 14px; }
+  .vote-results-option dd { flex-direction: column; gap: 4px; }
+  .vote-results-percent { font-size: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-results-segment { transition: none; }
+}

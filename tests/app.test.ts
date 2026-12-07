@@ -33,7 +33,7 @@ test('fecha argentina se convierte a UTC y los cuatro estados no filtran el resu
   assert.equal(parseSchedule('2026-12-20T19:00'), '2026-12-20T22:00:00.000Z');
   assert.throws(() => parseSchedule('2026-02-30T19:00'));
   for (const scheduled_at of [null,'2026-12-20T22:00:00Z','2026-12-20T21:58:00Z']) {
-    const event = publicEvent({ scheduled_at, result: 'girl', published_at: null }, 7, time);
+    const event = publicEvent({ scheduled_at, result: 'girl', published_at: null }, { girl: 4, boy: 3 }, time);
     assert.equal('result' in event,false);
     assert.equal(event.state, scheduled_at === null ? 'unscheduled' : scheduled_at.endsWith('22:00:00Z') ? 'scheduled' : 'waiting');
   }
@@ -48,6 +48,7 @@ test('votos con nombre, alias y anónimos, con y sin comentario; nombres repetid
   assert.equal(votes.filter(v => v.comment !== null).length,4);
   const state = await request(app).get('/api/state');
   assert.equal(state.body.total,8); assert.equal('votes' in state.body,false);
+  assert.deepEqual(state.body.voteCounts, { girl: 8, boy: 0 });
 });
 test('reintentos y dobles clics guardan un voto; corrección y anonimato borran el nombre', async () => {
   const vote = payload({ comment: 'hola' });
@@ -63,6 +64,9 @@ test('reintentos y dobles clics guardan un voto; corrección y anonimato borran 
   assert.deepEqual(saved.body.vote, { choice: 'boy', name: null, comment: 'hola', anonymous: true });
   assert.notEqual((await db.query('SELECT token_hash FROM votes')).rows[0].token_hash,vote.token);
   assert.equal((await request(app).get('/api/vote').set('x-vote-token',randomBytes(32).toString('hex'))).body.vote,null);
+  const state = (await request(app).get('/api/state')).body;
+  assert.equal(state.total,1);
+  assert.deepEqual(state.voteCounts, { girl: 0, boy: 1 });
 });
 test('servidor valida elección, nombre, comentario, token y origen', async () => {
   for (const invalid of [{choice:''},{name:undefined},{name:''},{name:'   '},{name:'x'.repeat(101)},{comment:'x'.repeat(1001)},{token:'fake'}]) assert.equal((await post('/api/votes').send(payload(invalid))).status,400);

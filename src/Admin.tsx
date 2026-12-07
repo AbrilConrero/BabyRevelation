@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
 import { api } from './api';
+import { VoteResults } from './VoteResults';
 type Choice = 'girl' | 'boy';
 type Vote = { choice: Choice; name: string | null; comment: string | null; created_at: string; updated_at: string };
 type Data = { event: { scheduled_at: string | null; result: Choice | null; published_at: string | null }; votes: Vote[]; serverNow: string };
@@ -30,19 +31,31 @@ export function Admin() {
     }
   }
   useEffect(() => { void load(true); const t = setInterval(() => { setNow(Date.now()); }, 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (!data) return; const t = setInterval(() => { void load(); }, 10000); return () => clearInterval(t); }, [!!data]);
+  useEffect(() => {
+    if (!data) return;
+    const refresh = () => { void load(); };
+    const events = new EventSource('/api/events');
+    events.addEventListener('change', refresh);
+    events.onopen = refresh;
+    const poll = setInterval(refresh, 10000);
+    window.addEventListener('focus', refresh);
+    return () => { events.close(); clearInterval(poll); window.removeEventListener('focus', refresh); };
+  }, [!!data]);
   useEffect(() => { if (confirm) dialogRef.current?.showModal(); else dialogRef.current?.close(); }, [confirm]);
   async function action(fn: () => Promise<void>) {
     setBusy(true); setError(''); setMessage('');
     try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const closed = !!data?.event.published_at || !!(data?.event.scheduled_at && new Date(data.event.scheduled_at).getTime() <= now + offset);
+  const voteCounts = { girl: 0, boy: 0 };
+  data?.votes.forEach(vote => { voteCounts[vote.choice]++; });
   const missing = !data ? '' : data.event.published_at ? 'La revelación ya fue publicada.' : !data.event.scheduled_at ? 'Primero configurá una fecha.' : !closed ? 'Esperá a que llegue el horario programado.' : !data.event.result ? 'Primero guardá el resultado real.' : '';
   return <div className="admin-shell"><header className="site-header"><a className="brand" href="/"><span className="brand-flower">✿</span> un amor chiquito</a><span>Solo para los papás</span></header><main className="admin-main">
     <span className="section-kicker">DANIELA & LUCIANO</span><h1>La sorpresa, entre nosotros.</h1>
     {error && <p className="notice error" role="alert">{error}</p>}{message && <p className="notice success" role="status">{message}</p>}
     {login ? <form className="admin-card login" onSubmit={e => { e.preventDefault(); void action(async () => { await api('/admin/login', { username, password }); setPassword(''); window.history.replaceState({}, '', '/admin'); await load(true); }); }}><h2>Bienvenidos, papás</h2><p>Ingresen para preparar el gran momento.</p><label className="field">Usuario<input required autoComplete="username" value={username} onChange={e => setUsername(e.target.value)}/></label><label className="field">Contraseña<input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}/></label><button className="button primary" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button></form> : !data ? <p role="status">Verificando sesión…</p> : <>
       <div className="admin-toolbar"><p>Panel privado · todos los horarios en Argentina</p><button className="text-button" disabled={busy} onClick={() => void action(async () => { await api('/admin/logout', {}); setData(null); setLogin(true); window.history.replaceState({}, '', '/admin/login'); })}>Cerrar sesión</button></div>
+      <VoteResults counts={voteCounts} closed={closed} />
       <div className="admin-grid"><form className="admin-card" onSubmit={e => { e.preventDefault(); void action(async () => { await api('/admin/schedule', { localDate: schedule || null }, 'PUT'); setMessage('Fecha guardada. Las páginas abiertas se actualizarán.'); await load(true); }); }}><h2>El gran día</h2><p>Podés cambiar la fecha hasta que llegue el horario vigente.</p><label className="field">Fecha y hora argentina<input type="datetime-local" disabled={closed || busy} value={schedule} onChange={e => setSchedule(e.target.value)}/></label><p className="muted">Dejá el campo vacío para mantener el evento sin fecha.</p><button className="button secondary" disabled={closed || busy}>Guardar fecha</button>{closed && <p>La fecha quedó cerrada.</p>}</form>
         <form className="admin-card" onSubmit={e => { e.preventDefault(); void action(async () => { await api('/admin/result', { result }, 'PUT'); setMessage('Resultado guardado en privado. Todavía no fue publicado.'); await load(true); }); }}><h2>Nuestro secreto</h2><p>Guardar el resultado no lo publica. Podés corregirlo antes de la revelación.</p><fieldset className="admin-results" disabled={!!data.event.published_at || busy}><legend>Resultado real</legend>{(['girl','boy'] as const).map(c => <label key={c}><input type="radio" name="result" required checked={result === c} onChange={() => setResult(c)}/> {label(c)}</label>)}</fieldset><p>Guardado: <strong>{data.event.result ? label(data.event.result) : 'Todavía sin resultado'}</strong></p><button className="button secondary" disabled={!!data.event.published_at || !result || busy}>Guardar en privado</button></form>
       </div>

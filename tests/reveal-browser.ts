@@ -15,7 +15,7 @@ let publishedAt: string | null = null;
 const serverOffset = 45000;
 const streams = new Set<Response>();
 const app = express();
-app.get('/api/state', (_req, res) => res.json({ state, ...(state === 'revealed' ? { result } : {}), publishedAt, scheduledAt: new Date(Date.now() - 60000).toISOString(), serverNow: new Date(Date.now() + serverOffset).toISOString(), total: 3 }));
+app.get('/api/state', (_req, res) => res.json({ state, ...(state === 'revealed' ? { result } : {}), publishedAt, scheduledAt: new Date(Date.now() - 60000).toISOString(), serverNow: new Date(Date.now() + serverOffset).toISOString(), total: 3, voteCounts: { girl: 2, boy: 1 } }));
 app.get('/api/vote', (req, res) => {
   const vote = new URL(req.get('referer') ?? 'http://localhost').searchParams.get('vote');
   res.json({ vote: vote ? { choice: vote, name: 'Invitado de prueba', anonymous: false, comment: '' } : null });

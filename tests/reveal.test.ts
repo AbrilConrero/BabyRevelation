@@ -37,11 +37,11 @@ test('la API pública no anticipa el sexo ni al llegar la hora programada', () =
   for (const result of ['girl','boy']) {
     const event = {result, scheduled_at:publishedAt, published_at:null};
     for (const time of [start - 1000, start, start + 1000]) {
-      const response = publicEvent(event, 5, new Date(time));
+      const response = publicEvent(event, { girl: 3, boy: 2 }, new Date(time));
       assert.equal('result' in response, false);
       assert.equal(response.publishedAt, null);
     }
-    const published = publicEvent({...event, published_at:publishedAt}, 5, new Date(start));
+    const published = publicEvent({...event, published_at:publishedAt}, { girl: 3, boy: 2 }, new Date(start));
     assert.equal(published.result, result);
     assert.equal(published.publishedAt, publishedAt);
   }

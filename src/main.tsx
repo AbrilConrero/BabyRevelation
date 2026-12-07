@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { api, voteToken } from "./api";
 import { Bear, Balloons, Pacifier, Shark } from "./Art";
 import { Admin } from "./Admin";
+import { VoteResults, type VoteCounts } from "./VoteResults";
 import { RevealExperience, RevealWaiting } from "./reveal/RevealExperience";
 import "./style.css";
 const RevealDemo = import.meta.env.DEV ? lazy(() => import("./reveal/RevealDemo")) : null;
@@ -13,6 +14,7 @@ type State = {
   publishedAt: string | null;
   serverNow: string;
   total: number;
+  voteCounts: VoteCounts;
   result?: "girl" | "boy";
 };
 const formatDate = (value: string) =>
@@ -373,6 +375,11 @@ function PublicPage() {
           <div className="section-wrap closed-vote">
             <strong>¡Tu predicción quedó guardada!</strong>
             <p>La votación cerró. Ahora, a compartir la emoción.</p>
+          </div>
+        )}
+        {state && (
+          <div className="public-vote-results section-wrap">
+            <VoteResults counts={state.voteCounts} closed={!!waiting || revealed} />
           </div>
         )}
         {state && (
