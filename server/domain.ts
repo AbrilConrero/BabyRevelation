@@ -6,8 +6,8 @@ export const voteSchema = z.object({
   anonymous: z.boolean(), name: z.string().trim().max(100).optional(),
   comment: z.string().trim().max(1000).optional()
 }).superRefine((v, ctx) => {
-  if (!v.anonymous && (!v.name || v.name.split(/\s+/).length < 2))
-    ctx.addIssue({ code: 'custom', message: 'Ingresá nombre y apellido.', path: ['name'] });
+  if (!v.anonymous && !v.name)
+    ctx.addIssue({ code: 'custom', message: 'Ingresá tu nombre o alias.', path: ['name'] });
 });
 export function parseSchedule(input: string): string {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input)) throw new Error('Fecha inválida.');

@@ -38,15 +38,16 @@ test('fecha argentina se convierte a UTC y los cuatro estados no filtran el resu
     assert.equal(event.state, scheduled_at === null ? 'unscheduled' : scheduled_at.endsWith('22:00:00Z') ? 'scheduled' : 'waiting');
   }
 });
-test('votos con nombre y anónimos, con y sin comentario; nombres repetidos admitidos', async () => {
-  for (const anonymous of [true,false]) for (const comment of ['', '¡Ya te queremos!']) {
-    assert.equal((await post('/api/votes').send(payload({ anonymous, comment }))).status,200);
+test('votos con nombre, alias y anónimos, con y sin comentario; nombres repetidos admitidos', async () => {
+  for (const name of ['Ana Pérez', 'fedesan']) for (const anonymous of [true,false]) for (const comment of ['', '¡Ya te queremos!']) {
+    assert.equal((await post('/api/votes').send(payload({ name, anonymous, comment }))).status,200);
   }
   const votes = (await db.query('SELECT * FROM votes')).rows;
-  assert.equal(votes.length,4); assert.equal(votes.filter(v => v.name === null).length,2);
-  assert.equal(votes.filter(v => v.comment !== null).length,2);
+  assert.equal(votes.length,8); assert.equal(votes.filter(v => v.name === null).length,4);
+  assert.equal(votes.filter(v => v.name === 'fedesan').length,2);
+  assert.equal(votes.filter(v => v.comment !== null).length,4);
   const state = await request(app).get('/api/state');
-  assert.equal(state.body.total,4); assert.equal('votes' in state.body,false);
+  assert.equal(state.body.total,8); assert.equal('votes' in state.body,false);
 });
 test('reintentos y dobles clics guardan un voto; corrección y anonimato borran el nombre', async () => {
   const vote = payload({ comment: 'hola' });
@@ -64,7 +65,7 @@ test('reintentos y dobles clics guardan un voto; corrección y anonimato borran 
   assert.equal((await request(app).get('/api/vote').set('x-vote-token',randomBytes(32).toString('hex'))).body.vote,null);
 });
 test('servidor valida elección, nombre, comentario, token y origen', async () => {
-  for (const invalid of [{choice:''},{name:'Ana'},{comment:'x'.repeat(1001)},{token:'fake'}]) assert.equal((await post('/api/votes').send(payload(invalid))).status,400);
+  for (const invalid of [{choice:''},{name:undefined},{name:''},{name:'   '},{name:'x'.repeat(101)},{comment:'x'.repeat(1001)},{token:'fake'}]) assert.equal((await post('/api/votes').send(payload(invalid))).status,400);
   assert.equal((await request(app).post('/api/votes').send(payload())).status,403);
 });
 test('sin fecha permite votar; al horario exacto rechaza votos y correcciones', async () => {
